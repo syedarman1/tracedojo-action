@@ -99,3 +99,84 @@ test("action preserves failure/incomplete exits and treats shell-looking paths a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("action uploads the saved report when given a token, and fails a passing job if the upload fails", async () => {
+  const { createServer } = await import("node:http");
+  const { spawn } = await import("node:child_process");
+  mkdirSync(".tracedojo", { recursive: true });
+  const dir = mkdtempSync(".tracedojo/action-upload-");
+  const project = "11111111-2222-4333-8444-555555555555";
+  const token = `td_upload_${"a".repeat(64)}`;
+  const received = [];
+  let reject = false;
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      received.push({ url: request.url, auth: request.headers.authorization });
+      if (reject) {
+        response.writeHead(403).end();
+        return;
+      }
+      const reports = JSON.parse(body).reports;
+      response
+        .writeHead(201, { "content-type": "application/json" })
+        .end(
+          JSON.stringify({
+            inserted: reports.length,
+            duplicates: 0,
+            runIds: reports.map((r) => r.id),
+          }),
+        );
+    });
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const run = (report, overrides = {}) =>
+    new Promise((done) => {
+      const child = spawn(process.execPath, ["scripts/github-action.mjs"], {
+        env: {
+          ...process.env,
+          TD_CONFIG: "node_modules/@tracedojo/sdk/templates/workflow.json",
+          TD_ADAPTER: "node_modules/@tracedojo/sdk/templates/adapter.mjs",
+          TD_TRIALS: "1",
+          TD_REPORT: join(dir, report),
+          TD_UPLOAD_TOKEN: token,
+          TD_PROJECT: project,
+          TD_URL: url,
+          GITHUB_OUTPUT: "",
+          ...overrides,
+        },
+      });
+      let out = "";
+      child.stdout.on("data", (chunk) => (out += chunk));
+      child.stderr.on("data", (chunk) => (out += chunk));
+      child.on("close", (status) => done({ status, out }));
+    });
+  try {
+    const uploaded = await run("uploaded.json");
+    assert.equal(uploaded.status, 0, uploaded.out);
+    assert.match(uploaded.out, /Uploaded \d+ new reports\./);
+    assert.equal(received[0].url, `/api/projects/${project}/runs`);
+    assert.equal(received[0].auth, `Bearer ${token}`);
+
+    reject = true;
+    const failed = await run("rejected.json");
+    assert.equal(failed.status, 2, failed.out);
+    assert.match(failed.out, /TraceDojo upload failed/);
+    assert.ok(existsSync(join(dir, "rejected.json")));
+
+    const before = received.length;
+    const skipped = await run("skipped.json", { TD_UPLOAD_TOKEN: "" });
+    assert.equal(skipped.status, 0, skipped.out);
+    assert.equal(received.length, before);
+
+    const missing = await run("missing.json", { TD_PROJECT: "" });
+    assert.equal(missing.status, 2);
+    assert.match(missing.out, /Set project to your TraceDojo project ID/);
+    assert.doesNotMatch(missing.out, new RegExp(token));
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

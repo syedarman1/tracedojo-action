@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - uses: syedarman1/tracedojo-action@v1.0.0
+      - uses: syedarman1/tracedojo-action@v1.1.0
         with:
           config: dojo/workflow.json
           adapter: dojo/adapter.mjs
@@ -42,8 +42,28 @@ jobs:
 
 Pin actions to reviewed full commit SHAs in production. If your application needs
 build steps, run those before the action. The action uses the SDK installed in
-your checkout; it does not install dependencies, upload reports, or contact the
-hosted TraceDojo dashboard.
+your checkout and does not install dependencies. It contacts the hosted TraceDojo
+dashboard only when you give it an upload token.
+
+### Upload reports to TraceDojo
+
+Create an upload token in your project's settings on tracedojo.com, save it as
+the repository secret `TRACEDOJO_UPLOAD_TOKEN`, and add two inputs:
+
+```yaml
+      - uses: syedarman1/tracedojo-action@v1.1.0
+        with:
+          config: dojo/workflow.json
+          adapter: dojo/adapter.mjs
+          upload-token: ${{ secrets.TRACEDOJO_UPLOAD_TOKEN }}
+          project: YOUR_PROJECT_ID
+```
+
+The action uploads the saved report after the test, including failed and
+incomplete runs, so the dashboard shows every result. If the upload fails, a
+passing job fails with exit code 2 and the report stays on the runner. A failing
+or incomplete job keeps its own exit code. Pull requests from forks cannot read
+secrets, so their reports are not uploaded.
 
 ## Inputs and output
 
@@ -53,12 +73,15 @@ hosted TraceDojo dashboard.
 | `adapter` | `dojo/adapter.mjs` | Trusted agent adapter inside the checkout |
 | `trials` | `3` | Independent trials per fault, 1–20 |
 | `report` | `.tracedojo/action-report.json` | New report path; existing files are never overwritten |
+| `upload-token` | empty | TraceDojo upload token from a secret; empty means no upload |
+| `project` | empty | TraceDojo project ID, required with `upload-token` |
+| `url` | `https://tracedojo.com` | TraceDojo origin to upload to |
 
 The `report` output contains the absolute requested report path. It may be absent,
 or point to a file that was not created, when setup or execution fails.
 
-Exit codes: **0** passes, **1** failed assertions, **2** invalid setup or execution
-error, **3** incomplete evidence. A failed test can still leave a report on the
+Exit codes: **0** passes, **1** failed assertions, **2** invalid setup, execution
+error, or failed upload, **3** incomplete evidence. A failed test can still leave a report on the
 runner; saving it as an Actions artifact is your choice. Review traces before
 sharing them.
 
