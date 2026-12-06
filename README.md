@@ -12,7 +12,7 @@ failures, and fails PRs as incomplete until the base branch has saved a report.
 
 ## Usage
 
-Use Node.js 22.23.1 or later. CI tests Node 22.23.1 and Node 24 on Linux.
+Use Node.js 22.23.1 or later. CI tests Node 22.23.1, 24, and 26 on Linux.
 Install `@tracedojo/sdk` as an exact dev dependency in your application and commit
 your lockfile. Create a workflow and adapter with `npx tracedojo init`.
 
@@ -25,10 +25,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts

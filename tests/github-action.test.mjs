@@ -18,7 +18,7 @@ import {
 } from "../scripts/action-runtime.mjs";
 
 test("action accepts the SDK Node minimum and newer major versions", () => {
-  for (const version of ["22.23.1", "22.23.2", "22.24.0", "23.0.0", "24.0.0"]) {
+  for (const version of ["22.23.1", "22.23.2", "22.24.0", "23.0.0", "24.0.0", "26.0.0"]) {
     assert.doesNotThrow(() => assertSupportedNode(version), version);
   }
   for (const version of [
