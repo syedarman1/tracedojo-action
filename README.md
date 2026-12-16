@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - uses: syedarman1/tracedojo-action@v1.1.0
+      - uses: syedarman1/tracedojo-action@v1
         with:
           config: dojo/workflow.json
           adapter: dojo/adapter.mjs
@@ -51,7 +51,7 @@ Create an upload token in your project's settings on tracedojo.com, save it as
 the repository secret `TRACEDOJO_UPLOAD_TOKEN`, and add two inputs:
 
 ```yaml
-      - uses: syedarman1/tracedojo-action@v1.1.0
+      - uses: syedarman1/tracedojo-action@v1
         with:
           config: dojo/workflow.json
           adapter: dojo/adapter.mjs
